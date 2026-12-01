@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Moon Lander</title>
+  <link rel="stylesheet" href="style.css">
+  <style>:root { --bg: #05060c; --accent: #ffcf4a; }</style>
+</head>
+<body>
+  <main id="game-container">
+    <canvas id="game" aria-label="Moon Lander game area"></canvas>
+
+    <div class="topbar">
+      <button id="pause-btn" class="icon-btn" type="button" aria-label="Pause"></button>
+      <button id="mute-btn" class="icon-btn" type="button" aria-label="Mute"></button>
+    </div>
+
+    <!-- Menu / pausa / fine partita -->
+    <div id="overlay" class="overlay">
+      <div class="overlay-content">
+        <h1 id="overlay-title"></h1>
+        <p id="overlay-text"></p>
+        <div id="overlay-choices"></div>
+        <div id="overlay-buttons"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Percorsi SEMPRE relativi: il gioco viene pubblicato in /<nome-repo>/play/ -->
+  <script>window.PP_INFO = {"howToPlay": "Rotate the module left and right and fire the engine to slow your fall. Touch down on a pad with low vertical speed, almost no sideways speed and the module upright. The numbers turn red when you are too fast. Land as many times as you can before the fuel runs out.", "controls": [{"input": "← / → (A / D)", "action": "Rotate"}, {"input": "↑ / W / Space", "action": "Fire the engine"}, {"input": "Touch buttons", "action": "Rotate and thrust on phones"}, {"input": "Esc / P", "action": "Pause"}], "tips": ["Kill your sideways speed first, high above the ground.", "Short bursts of thrust save fuel compared to holding it.", "Straighten the module before the last few metres.", "On Mars the air drifts you sideways: correct early."]};</script>
+  <script src="kit.js"></script>
+  <script src="art.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
