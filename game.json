@@ -18,6 +18,10 @@
       "action": "Rotate and thrust on phones"
     },
     {
+      "input": "G",
+      "action": "Toggle the trajectory guide"
+    },
+    {
       "input": "Esc / P",
       "action": "Pause"
     }
@@ -26,7 +30,8 @@
     "Kill your sideways speed first, high above the ground.",
     "Short bursts of thrust save fuel compared to holding it.",
     "Straighten the module before the last few metres.",
-    "On Mars the air drifts you sideways: correct early."
+    "On Mars the air drifts you sideways: correct early.",
+    "Watch the instruments: a check mark means that speed is safe, a warning triangle means it is not."
   ],
   "faq": [
     {
@@ -40,6 +45,10 @@
     {
       "question": "Why does the view zoom in?",
       "answer": "The camera moves closer for the final metres so you can judge your height and angle precisely."
+    },
+    {
+      "question": "What is the dotted line under the module?",
+      "answer": "The trajectory guide: where the module will drift with the engine off. Press G to hide or show it. The arrow is your velocity — green when slow enough to land, red when too fast."
     }
   ],
   "category": "Arcade",
@@ -53,11 +62,11 @@
   "author": "PewPlay",
   "playMode": "SinglePlayer",
   "orientation": "any",
-  "cover": "cover.jpg",
+  "cover": "cover.png",
   "screenshots": [
-    "screenshots/1.jpg",
-    "screenshots/2.jpg",
-    "screenshots/3.jpg"
+    "screenshots/1.png",
+    "screenshots/2.png",
+    "screenshots/3.png"
   ],
   "added": "2026-12-01",
   "draft": false
