@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#05060c">
+  <meta name="theme-color" content="#0b1026">
   <title>Moon Lander</title>
   <script src="ui/pewplay-theme.js"></script>
   <link rel="stylesheet" href="ui/pewplay-ui.css">
@@ -33,18 +33,29 @@
     <canvas id="game" role="img" aria-label="Lunar module descending over rocky terrain with three lit landing pads. Rotate with the arrow keys and fire the engine to touch down slowly, level and upright on a pad."></canvas>
     <p id="sr-status" class="sr-only" aria-live="polite"></p>
 
-    <div id="hud" class="hidden">
-      <span id="hud-score" class="chip">0</span>
-      <span id="hud-round" class="chip">Landing 1 · Moon</span>
-      <span id="hud-alt" class="chip">Alt 0</span>
-      <span id="hud-h" class="chip">H 0</span>
-      <span id="hud-v" class="chip">V 0</span>
-      <span id="hud-tilt" class="chip">Tilt 0°</span>
-      <span id="hud-wind" class="chip hidden">Wind 0</span>
+    <div id="hud-mode" class="hidden">
+      <div class="mode-name" id="hud-round">● Moon</div>
+      <div class="mode-sub" id="hud-landing">Landing 1</div>
+      <dl class="instruments">
+        <div class="inst"><dt>Alt</dt><dd id="hud-alt">0</dd></div>
+        <div class="inst" id="inst-h"><dt>Side H</dt><dd id="hud-h">0 ✓</dd></div>
+        <div class="inst" id="inst-v"><dt>Fall V</dt><dd id="hud-v">0 ✓</dd></div>
+        <div class="inst" id="inst-tilt"><dt>Tilt</dt><dd id="hud-tilt">0° ✓</dd></div>
+        <div class="inst hidden" id="inst-wind"><dt>Wind</dt><dd id="hud-wind">0</dd></div>
+      </dl>
     </div>
 
-    <div id="corner" class="hidden">
-      <button id="btn-pause" class="pp-iconbtn" type="button" aria-label="Pause">
+    <div id="scoreboard" class="hidden" aria-live="off">
+      <div class="sb-label">Score</div>
+      <div class="sb-score" id="hud-score">0</div>
+      <div class="sb-rule">touch down slow · level · upright</div>
+    </div>
+
+    <div class="topbar">
+      <button id="btn-fullscreen" class="pp-iconbtn" type="button" aria-label="Enter fullscreen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button id="btn-pause" class="pp-iconbtn hidden" type="button" aria-label="Pause">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
       </button>
       <button id="btn-sound" class="pp-iconbtn" type="button" aria-label="Sound on" aria-pressed="true">
@@ -61,12 +72,10 @@
       </div>
     </div>
 
-    <div id="touch" class="hidden">
-      <div class="touch-side">
-        <button id="btn-left" class="touch-btn" type="button" aria-label="Rotate left">⟲</button>
-        <button id="btn-right" class="touch-btn" type="button" aria-label="Rotate right">⟳</button>
-      </div>
-      <button id="btn-thrust" class="touch-btn thrust" type="button" aria-label="Fire the engine">Thrust ▲</button>
+    <div id="touch" class="hidden" aria-hidden="true">
+      <div id="tilt-zone"></div>
+      <div id="tilt-stick"><div id="tilt-knob"></div><span id="tilt-label">TILT</span></div>
+      <button id="btn-thrust" type="button" tabindex="-1" aria-label="Fire the engine">THRUST</button>
     </div>
     <p id="keys-hint" class="hidden">← → rotate · ↑ / Space thrust · G guide · Esc pause</p>
 
@@ -76,7 +85,7 @@
           <svg class="pp-icon" viewBox="0 0 100 100" aria-hidden="true"><use href="#i-lander"/></svg>
           <div>
             <h1 id="start-title" class="pp-start-title">Moon Lander</h1>
-            <p class="pp-start-lead">Rotate the module and fire its one engine to touch down slow, level and upright. Narrow pads pay up to ×5 — landings refuel you a little, crashes cost a lot.</p>
+            <p class="pp-start-lead">Rotate the gold module and fire its one engine to touch down slow, level and upright on a lit pad. Narrow pads pay up to ×5 — landings refuel you a little, crashes cost a lot. On touch, drag the floating TILT stick and hold THRUST; the red button top-right is fullscreen.</p>
           </div>
         </header>
 
@@ -86,19 +95,19 @@
           <article class="pp-mode">
             <svg class="pp-mode-art" preserveAspectRatio="xMidYMid meet" viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill="#0b1026"/><circle cx="132" cy="16" r="9" fill="#3a7fd0"/><circle cx="20" cy="12" r="1.6" fill="#fff"/><circle cx="52" cy="20" r="1.2" fill="#fff"/><path d="M0 70 L34 62 L52 74 L96 74 L118 60 L160 68 L160 90 L0 90 Z" fill="#9a968c"/><rect x="52" y="72" width="44" height="3.4" rx="1.4" fill="#e8e8e0"/><circle cx="57" cy="69.5" r="2" fill="#ffcf4a"/><circle cx="74" cy="69.5" r="2" fill="#ffcf4a"/><circle cx="91" cy="69.5" r="2" fill="#ffcf4a"/><path d="M74 56 L69 44 L79 44 Z" fill="#ffb050"/><path d="M63 46 L85 46 L82 36 L66 36 Z" fill="#f2cf6a"/><path d="M66 36 L68 24 L74 20 L80 24 L82 36 Z" fill="#eef1f6"/><path d="M70 32 L74 28 L78 32 L77 35 L71 35 Z" fill="#1e2a3a"/></svg>
             <h2 class="pp-mode-title">● Moon</h2>
-            <p class="pp-mode-text">Gentle gravity, wide pads. The place to learn.</p>
+            <p class="pp-mode-text">Gentle gravity, wide pads, Earth in the sky. The place to learn.</p>
             <button id="btn-world-0" class="pp-btn primary" type="button">Fly the Moon</button>
           </article>
           <article class="pp-mode">
             <svg class="pp-mode-art" preserveAspectRatio="xMidYMid meet" viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill="#7a3a24"/><circle cx="26" cy="16" r="8" fill="#e8a06a"/><path d="M0 72 L30 60 L48 74 L88 74 L112 58 L160 70 L160 90 L0 90 Z" fill="#b0643c"/><rect x="48" y="72" width="40" height="3.4" rx="1.4" fill="#f0e2d4"/><circle cx="53" cy="69.5" r="2" fill="#ffcf4a"/><circle cx="68" cy="69.5" r="2" fill="#ffcf4a"/><circle cx="83" cy="69.5" r="2" fill="#ffcf4a"/><path d="M68 56 L63 44 L73 44 Z" fill="#ffb050"/><path d="M57 46 L79 46 L76 36 L60 36 Z" fill="#f2cf6a"/><path d="M60 36 L62 24 L68 20 L74 24 L76 36 Z" fill="#eef1f6"/><path d="M64 32 L68 28 L72 32 L71 35 L65 35 Z" fill="#1e2a3a"/><path d="M104 26 h34 M112 34 h26" stroke="#ffd9b0" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 5"/></svg>
             <h2 class="pp-mode-title">■ Mars</h2>
-            <p class="pp-mode-text">Stronger pull and a sideways wind, shown on the instruments.</p>
+            <p class="pp-mode-text">Stronger pull and a sideways wind, shown on the instrument plate top-left.</p>
             <button id="btn-world-1" class="pp-btn primary" type="button">Fly Mars</button>
           </article>
           <article class="pp-mode">
             <svg class="pp-mode-art" preserveAspectRatio="xMidYMid meet" viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill="#10243e"/><circle cx="134" cy="15" r="8" fill="#d8a060"/><circle cx="24" cy="12" r="1.6" fill="#fff"/><path d="M0 74 L22 54 L38 72 L56 74 L92 74 L108 50 L128 70 L160 62 L160 90 L0 90 Z" fill="#c8dce8"/><rect x="56" y="72" width="36" height="3.4" rx="1.4" fill="#ffffff"/><circle cx="61" cy="69.5" r="2" fill="#ffcf4a"/><circle cx="74" cy="69.5" r="2" fill="#ffcf4a"/><circle cx="87" cy="69.5" r="2" fill="#ffcf4a"/><path d="M74 56 L69 44 L79 44 Z" fill="#ffb050"/><path d="M63 46 L85 46 L82 36 L66 36 Z" fill="#f2cf6a"/><path d="M66 36 L68 24 L74 20 L80 24 L82 36 Z" fill="#eef1f6"/><path d="M70 32 L74 28 L78 32 L77 35 L71 35 Z" fill="#1e2a3a"/></svg>
             <h2 class="pp-mode-title">▲ Ice moon</h2>
-            <p class="pp-mode-text">Light gravity over jagged cliffs. Floaty and unforgiving.</p>
+            <p class="pp-mode-text">Light gravity over jagged ice cliffs. Floaty and unforgiving.</p>
             <button id="btn-world-2" class="pp-btn primary" type="button">Fly the ice moon</button>
           </article>
         </div>

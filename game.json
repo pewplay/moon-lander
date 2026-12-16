@@ -1,37 +1,45 @@
 {
   "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
   "title": "Moon Lander",
-  "description": "Fire the thruster, tilt and touch down gently on a landing pad. Land on the Moon, Mars and an icy moon in this free arcade lander in your browser.",
-  "about": "Moon Lander puts you at the controls of a small lunar module descending towards a rocky surface. There is no autopilot: you rotate the module and fire its single engine, fighting gravity and your own momentum to reach one of the flat landing pads below.\n\nA safe landing must be slow, level and steady. Come down too fast, touch the ground tilted, or slide sideways across the pad and the module breaks apart. Miss the pads altogether and you crash into the rocks. Wide pads are forgiving and narrow ones are tricky, but the narrowest pay five times the points.\n\nFuel is the real limit. The engine burns it quickly, each successful landing gives a little back, and each crash costs a lot. When the tank runs dry the mission is over. Try the gentle gravity of the Moon, the heavy pull of Mars, or the jagged cliffs of an icy moon, and watch the instruments for altitude and speed as the camera zooms in for the final metres.",
-  "howToPlay": "Rotate the module left and right and fire the engine to slow your fall. Touch down on a pad with low vertical speed, almost no sideways speed and the module upright. The numbers turn red when you are too fast. Land as many times as you can before the fuel runs out.",
+  "description": "Fire the thruster, tilt the gold module and touch down gently on a lit pad. Land on the Moon, Mars and an icy moon in this free arcade lander in your browser.",
+  "about": "Moon Lander puts you at the controls of a small gold-foil lunar module descending towards a rocky surface. There is no autopilot: you rotate the module and fire its single engine, fighting gravity and your own momentum to reach one of the flat, lamp-lit landing pads below. The cream instrument plate at the top left shows altitude, sideways and falling speed and tilt with a check mark when each is safe, the score sits big at the top centre, and the fuel gauge runs along the bottom.\n\nA safe landing must be slow, level and steady. Come down too fast, touch the ground tilted, or slide sideways across the pad and the module breaks apart. Miss the pads altogether and you crash into the rocks. Wide pads are forgiving and narrow ones are tricky, but the narrowest pay five times the points.\n\nFuel is the real limit. The engine burns it quickly, each successful landing gives a little back, and each crash costs a lot. When the tank runs dry the mission is over. Try the gentle gravity of the Moon with Earth in the sky, the heavy pull and sideways wind of Mars, or the jagged cliffs of an icy moon, and watch the instruments as the camera zooms in for the final metres. On touch screens a floating TILT stick leans the module and a round THRUST button fires the engine; the red button at the top right toggles fullscreen from inside the game, menu included.",
+  "howToPlay": "Rotate the module left and right and fire the engine to slow your fall. Touch down on a lit pad with low vertical speed, almost no sideways speed and the module upright — the instrument plate top-left marks each speed ✓ safe or ⚠ too fast. Land as many times as you can before the fuel gauge at the bottom runs out.",
   "controls": [
     {
       "input": "← / → (A / D)",
-      "action": "Rotate"
+      "action": "Rotate the module"
     },
     {
       "input": "↑ / W / Space",
       "action": "Fire the engine"
     },
     {
-      "input": "Touch buttons",
-      "action": "Rotate and thrust on phones"
+      "input": "Floating TILT stick (touch)",
+      "action": "Drag left or right to lean the module, further = faster"
+    },
+    {
+      "input": "THRUST button (touch)",
+      "action": "Hold to fire the engine"
     },
     {
       "input": "G",
       "action": "Toggle the trajectory guide"
     },
     {
+      "input": "Red button, top right",
+      "action": "Fullscreen on/off (also in the menu)"
+    },
+    {
       "input": "Esc / P",
-      "action": "Pause"
+      "action": "Pause (in fullscreen, Esc leaves fullscreen)"
     }
   ],
   "tips": [
     "Kill your sideways speed first, high above the ground.",
     "Short bursts of thrust save fuel compared to holding it.",
     "Straighten the module before the last few metres.",
-    "On Mars the air drifts you sideways: correct early.",
-    "Watch the instruments: a check mark means that speed is safe, a warning triangle means it is not."
+    "On Mars the wind drifts you sideways: correct early, and check the Wind row on the instrument plate.",
+    "A check mark on the instrument plate means that speed is safe, a warning triangle means it is not."
   ],
   "faq": [
     {
@@ -40,7 +48,11 @@
     },
     {
       "question": "What counts as a safe landing?",
-      "answer": "Vertical speed under 10, sideways speed under 6, and the module almost upright, with both feet on a pad."
+      "answer": "Vertical speed under 10, sideways speed under 6, and the module almost upright, with both feet on a pad. The instrument plate top-left shows ✓ or ⚠ for each one."
+    },
+    {
+      "question": "How do I play on a phone or tablet?",
+      "answer": "Drag the floating TILT stick on the left to lean the module — it appears where your thumb lands — and hold the round THRUST button on the right to fire the engine. Both stay faint until you use them."
     },
     {
       "question": "Why does the view zoom in?",
@@ -49,6 +61,10 @@
     {
       "question": "What is the dotted line under the module?",
       "answer": "The trajectory guide: where the module will drift with the engine off. Press G to hide or show it. The arrow is your velocity — green when slow enough to land, red when too fast."
+    },
+    {
+      "question": "How do I play fullscreen?",
+      "answer": "Tap the red button at the top right, in the menu or mid-flight. Press Esc or tap it again to leave fullscreen."
     }
   ],
   "category": "Arcade",

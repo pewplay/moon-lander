@@ -14,13 +14,20 @@
 //  Fix: il bonus dolcezza era sempre massimo (vy azzerata prima
 //  del calcolo); il passaggio alla manche successiva usava
 //  setTimeout e scattava anche in pausa (ora timer di gioco).
+//  Rifacimento profondo (lotto 10): identità Apollo crema/ottone,
+//  zero barre (mondo+strumenti alto sinistra, punteggio grande alto
+//  centro, fullscreen rosso alto destra anche in menu, carburante
+//  basso centro), joystick TILT flottante proporzionale + THRUST
+//  poco invasivi su touch, scena curata (montagne lontane, Terra
+//  vera, rocce, piazzole con gambe e luci). Fisica/modalità invariate.
 // ================================================================
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var canvas = $('game'), ctx = canvas.getContext('2d');
-  var startEl = $('start'), overlayEl = $('overlay'), hudEl = $('hud'),
-      cornerEl = $('corner'), msgEl = $('msg'), srEl = $('sr-status'),
+  var startEl = $('start'), overlayEl = $('overlay'), hudEl = $('hud-mode'),
+      scoreEl = $('scoreboard'), pauseBtn = $('btn-pause'), btnFs = $('btn-fullscreen'),
+      msgEl = $('msg'), srEl = $('sr-status'),
       fuelWrap = $('fuelwrap'), touchEl = $('touch'), keysHint = $('keys-hint');
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -103,7 +110,7 @@
   var overlayKind = '';
   var flame = 0, phaseTimer = 0, shake = 0, particles = [];
   var stars = null, lowFuelWarned = false, outFuelWarned = false;
-  var keys = {}, touch = { l: false, r: false, t: false };
+  var keys = {}, touch = { tilt: 0, t: false };
   var auto = false, suppressSave = false, saveClock = 0;
   var view = { W: 0, H: 0, s: 1, camX: WW / 2, camY: 430 };
 
@@ -175,11 +182,12 @@
     overlayEl.classList.add('hidden');
     overlayKind = '';
     hudEl.classList.remove('hidden');
-    cornerEl.classList.remove('hidden');
+    scoreEl.classList.remove('hidden');
+    pauseBtn.classList.remove('hidden');
     fuelWrap.classList.remove('hidden');
     var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    touchEl.classList.toggle('hidden', !coarse && window.innerWidth > 700);
-    keysHint.classList.toggle('hidden', coarse || window.innerWidth <= 700);
+    touchEl.classList.toggle('hidden', !coarse);
+    keysHint.classList.toggle('hidden', !!coarse);
     resize();
     updateHud();
   }
@@ -239,13 +247,14 @@
     }
     if (state !== 'playing' || !ship) return;
     var W = WORLDS[world];
-    var left = keys.ArrowLeft || keys.KeyA || touch.l;
-    var right = keys.ArrowRight || keys.KeyD || touch.r;
+    var left = keys.ArrowLeft || keys.KeyA;
+    var right = keys.ArrowRight || keys.KeyD;
     var thrust = (keys.ArrowUp || keys.KeyW || keys.Space || touch.t) && fuel > 0;
     if (auto) thrust = autopilot();
     if (!auto) {
       if (left) ship.a -= 2.2 * dt;
       if (right) ship.a += 2.2 * dt;
+      if (touch.tilt) ship.a += 2.2 * dt * touch.tilt; // joystick TILT proporzionale
       ship.a = clamp(ship.a, -Math.PI * 0.6, Math.PI * 0.6);
     }
     var ax = thrust ? Math.sin(ship.a) * W.g * 3.1 : 0;
@@ -346,10 +355,17 @@
     var W = view.W, H = view.H;
     var alt = ship ? ship.y - groundAt(ship.x) : 400;
     var k = 1 - clamp((alt - 30) / 260, 0, 1);
-    var base = Math.min(W / 700, H / 900);
+    var base = Math.min(W / 720, H / 780);
     view.s = base * (1 + k * 1.3);
     view.camX = ship ? ship.x : WW / 2;
     view.camY = lerp(430, ship ? ship.y - 20 : 430, k);
+    if (ship) {
+      // il suolo sotto la navicella deve restare visibile sopra il
+      // carburante, e la navicella sotto l'HUD: limita lo zoom
+      var gnd = groundAt(ship.x);
+      if (view.camY > gnd) view.s = Math.min(view.s, (H * 0.44 - 66) / (view.camY - gnd));
+      if (ship.y > view.camY + 40) view.s = Math.min(view.s, Math.max(0.2, (H * 0.56 - (W <= 640 ? 318 : 118)) / (ship.y - view.camY)));
+    }
   }
   function sx(x) { return view.W / 2 + (x - view.camX) * view.s; }
   function sy(y) { return view.H * 0.56 - (y - view.camY) * view.s; }
@@ -382,8 +398,15 @@
     ctx.fillStyle = '#1e2a3a';
     ctx.beginPath(); ctx.moveTo(-5, -12); ctx.lineTo(0, -15); ctx.lineTo(5, -12); ctx.lineTo(4, -7); ctx.lineTo(-4, -7); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(160,220,255,.6)'; ctx.fillRect(-3, -12, 2, 3);
+    ctx.strokeStyle = 'rgba(122,84,10,.55)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-11, 0); ctx.lineTo(11, 0); ctx.moveTo(-10.4, 3.4); ctx.lineTo(10.4, 3.4);
+    ctx.moveTo(-5, -2); ctx.lineTo(-4.4, 8); ctx.moveTo(5, -2); ctx.lineTo(4.4, 8);
+    ctx.stroke();
     ctx.strokeStyle = '#c8ccd4'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(6, -16); ctx.lineTo(9, -22); ctx.stroke();
+    ctx.fillStyle = '#ffcf4a';
+    ctx.beginPath(); ctx.arc(9.6, -22.6, 1.7, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
@@ -406,14 +429,40 @@
       var sz = st[2] > 0.85 ? 2 : 1;
       ctx.fillRect(st[0] * W, st[1] * H * 0.8, sz, sz);
     });
-    // pianeta sullo sfondo
-    var ex = W * 0.82, ey = H * 0.18, er = Math.min(W, H) * 0.065;
-    ctx.fillStyle = Wd.planet;
-    ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.35)';
-    ctx.beginPath(); ctx.ellipse(ex - er * 0.2, ey - er * 0.15, er * 0.5, er * 0.18, 0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = light ? 'rgba(230,238,248,.55)' : 'rgba(0,0,10,.5)';
-    ctx.beginPath(); ctx.arc(ex + er * 0.38, ey, er * 0.96, 0, Math.PI * 2); ctx.fill();
+    // pianeta sullo sfondo: Terra (Luna), sole polveroso (Marte),
+    // gigante gassoso (luna di ghiaccio), con alone morbido
+    var ex = W * 0.84, ey = H * 0.2, er = Math.min(W, H) * 0.062;
+    var halo = ctx.createRadialGradient(ex, ey, er * 0.4, ex, ey, er * 2.6);
+    halo.addColorStop(0, light ? 'rgba(255,255,255,.35)' : 'rgba(140,180,255,.28)');
+    halo.addColorStop(1, 'rgba(140,180,255,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(ex, ey, er * 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = Wd.planet; ctx.fillRect(ex - er, ey - er, er * 2, er * 2);
+    if (world === 0) { // continenti e nuvole
+      ctx.fillStyle = '#4a9a5a';
+      ctx.beginPath(); ctx.ellipse(ex - er * .4, ey - er * .32, er * .3, er * .22, .5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(ex - er * .12, ey - er * .05, er * .22, er * .16, -.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(ex + er * .28, ey + er * .34, er * .28, er * .2, -.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      ctx.beginPath(); ctx.ellipse(ex - er * .14, ey - er * .52, er * .42, er * .12, .15, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(ex + er * .24, ey + er * .02, er * .38, er * .11, -.1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(ex - er * .3, ey + er * .42, er * .3, er * .1, .1, 0, Math.PI * 2); ctx.fill();
+    } else if (world === 2) { // bande del gigante
+      ctx.fillStyle = 'rgba(255,240,214,.75)';
+      ctx.fillRect(ex - er, ey - er * .55, er * 2, er * .3);
+      ctx.fillRect(ex - er, ey + er * .12, er * 2, er * .34);
+      ctx.fillStyle = 'rgba(190,110,60,.8)';
+      ctx.beginPath(); ctx.ellipse(ex + er * .25, ey + er * .3, er * .3, er * .16, 0, 0, Math.PI * 2); ctx.fill();
+    } else { // sole marziano velato di polvere
+      ctx.fillStyle = 'rgba(255,236,200,.9)';
+      ctx.beginPath(); ctx.arc(ex, ey, er * .62, 0, Math.PI * 2); ctx.fill();
+    }
+    var shade = ctx.createLinearGradient(ex - er, ey, ex + er, ey);
+    shade.addColorStop(0, 'rgba(0,0,20,0)'); shade.addColorStop(1, 'rgba(0,0,20,.38)');
+    ctx.fillStyle = shade; ctx.fillRect(ex - er, ey - er, er * 2, er * 2);
+    ctx.restore();
 
     // guida di traiettoria (senza motore) + vettore velocità
     if (guideOn && state === 'playing' && ship && ship.alive) {
@@ -435,6 +484,20 @@
       ctx.stroke();
     }
 
+    // montagne lontane in parallasse (deterministiche, dietro il terreno)
+    (function () {
+      var mr = rng(913 + world * 37), pts = [];
+      for (var i = 0; i <= 14; i++) pts.push([i / 14, 0.2 + mr() * 0.24]);
+      ctx.fillStyle = light ? 'rgba(70,90,130,.28)'
+        : world === 1 ? 'rgba(90,40,24,.55)' : world === 2 ? 'rgba(46,74,108,.38)' : 'rgba(40,48,80,.65)';
+      ctx.beginPath(); ctx.moveTo(-10, H + 10);
+      pts.forEach(function (pt) {
+        var px = pt[0] * (W + 240) - 120 - ((view.camX * view.s * 0.12) % 90);
+        ctx.lineTo(px, H * (1 - pt[1] * 0.55));
+      });
+      ctx.lineTo(W + 10, H + 10); ctx.closePath(); ctx.fill();
+    })();
+
     // terreno (tre volte, mondo che si richiude)
     [-WW, 0, WW].forEach(function (off) {
       ctx.beginPath();
@@ -454,6 +517,23 @@
         var cx = cr() * WW + off, cy = groundAt(cx - off) - cr() * 60, rad = 6 + cr() * 20;
         ctx.beginPath(); ctx.ellipse(sx(cx), sy(cy), rad * view.s, rad * 0.32 * view.s, 0, 0, Math.PI * 2); ctx.fill();
       }
+      // sassi e granelli sulla superficie
+      var sr = rng(401 + world);
+      for (var si = 0; si < 90; si++) {
+        var sxp = sr() * WW + off, syp = groundAt(sxp - off) - sr() * 46;
+        ctx.fillStyle = sr() > 0.5 ? 'rgba(255,255,255,.2)' : 'rgba(0,0,0,.22)';
+        ctx.beginPath();
+        ctx.ellipse(sx(sxp), sy(syp), (1.4 + sr() * 3.4) * view.s, (1 + sr() * 1.8) * view.s, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (world === 2) { // scintillii sul ghiaccio
+        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        var ir = rng(77);
+        for (var ii = 0; ii < 26; ii++) {
+          var ixp = ir() * WW + off, iyp = groundAt(ixp - off) - ir() * 30;
+          ctx.fillRect(sx(ixp), sy(iyp), 2, 2);
+        }
+      }
       ctx.restore();
       ctx.strokeStyle = light ? 'rgba(40,40,50,.45)' : 'rgba(255,255,255,.35)';
       ctx.lineWidth = 1.5;
@@ -463,12 +543,22 @@
       pads.forEach(function (p) {
         var x0 = sx(p.x0 + off), x1 = sx(p.x1 + off), y = sy(p.y);
         if (x1 < -60 || x0 > W + 60) return;
+        ctx.strokeStyle = 'rgba(30,32,40,.65)'; ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(x0 + 4, y + 2); ctx.lineTo(x0 - 2, y + 9);
+        ctx.moveTo(x1 - 4, y + 2); ctx.lineTo(x1 + 2, y + 9);
+        ctx.moveTo((x0 + x1) / 2, y + 2); ctx.lineTo((x0 + x1) / 2, y + 8);
+        ctx.stroke();
         ctx.fillStyle = light ? '#f4f4ee' : '#d8d8d0';
         ctx.fillRect(x0, y - 3, x1 - x0, 5);
         ctx.fillStyle = '#3a3a40';
         for (var k = 0; k < 5; k++) ctx.fillRect(lerp(x0, x1, k / 4) - 1.5, y - 3, 3, 5);
         for (k = 0; k < 6; k++) {
           var on = reduced || Math.sin(performance.now() / 280 + k) > 0;
+          if (on) {
+            ctx.fillStyle = 'rgba(255,207,74,.3)';
+            ctx.beginPath(); ctx.arc(lerp(x0, x1, k / 5), y - 6, 5.5, 0, Math.PI * 2); ctx.fill();
+          }
           ctx.fillStyle = on ? '#ffcf4a' : '#8a6a1a';
           ctx.beginPath(); ctx.arc(lerp(x0, x1, k / 5), y - 6, 2.2, 0, Math.PI * 2); ctx.fill();
         }
@@ -506,24 +596,27 @@
     msgTimer = setTimeout(hideMsg, 2600);
   }
   function hideMsg() { msgEl.classList.add('hidden'); }
-  function chip(id, text, warn) {
-    var el = $(id);
-    el.textContent = text;
-    el.classList.toggle('warn', !!warn);
+  function inst(rowId, valId, text, warn) {
+    $(valId).textContent = text;
+    var row = $(rowId);
+    row.classList.toggle('warn', !!warn);
+    row.classList.toggle('ok', !warn);
   }
   function updateHud() {
     if (!ship) return;
     var alt = Math.max(0, Math.round(ship.y - 14 - groundAt(ship.x)));
-    chip('hud-score', score + ' pts');
-    chip('hud-round', 'Landing ' + round + ' · ' + WORLDS[world].mark + ' ' + WORLDS[world].label);
-    chip('hud-alt', 'Alt ' + alt);
-    chip('hud-h', 'H ' + Math.round(ship.vx) + (Math.abs(ship.vx) >= 6 ? ' ⚠' : ' ✓'), Math.abs(ship.vx) >= 6);
-    chip('hud-v', 'V ' + Math.round(ship.vy) + (Math.abs(ship.vy) >= 10 ? ' ⚠' : ' ✓'), Math.abs(ship.vy) >= 10);
+    $('hud-score').textContent = score;
+    $('hud-round').textContent = WORLDS[world].mark + ' ' + WORLDS[world].label;
+    $('hud-landing').textContent = 'Landing ' + round + ' · ' + landings + (landings === 1 ? ' touchdown' : ' touchdowns');
+    $('hud-alt').textContent = alt;
+    inst('inst-h', 'hud-h', Math.round(ship.vx) + (Math.abs(ship.vx) >= 6 ? ' ⚠' : ' ✓'), Math.abs(ship.vx) >= 6);
+    inst('inst-v', 'hud-v', Math.round(ship.vy) + (Math.abs(ship.vy) >= 10 ? ' ⚠' : ' ✓'), Math.abs(ship.vy) >= 10);
     var tilt = Math.round(Math.abs(ship.a) * 180 / Math.PI);
-    chip('hud-tilt', 'Tilt ' + tilt + '°' + (Math.abs(ship.a) >= 0.22 ? ' ⚠' : ' ✓'), Math.abs(ship.a) >= 0.22);
-    var windEl = $('hud-wind');
-    windEl.classList.toggle('hidden', world !== 1);
-    if (world === 1) chip('hud-wind', 'Wind ' + (wind < -0.05 ? '← ' : wind > 0.05 ? '→ ' : '') + Math.abs(wind).toFixed(1));
+    inst('inst-tilt', 'hud-tilt', tilt + '°' + (Math.abs(ship.a) >= 0.22 ? ' ⚠' : ' ✓'), Math.abs(ship.a) >= 0.22);
+    $('inst-wind').classList.toggle('hidden', world !== 1);
+    if (world === 1) {
+      $('hud-wind').textContent = (wind < -0.05 ? '← ' : wind > 0.05 ? '→ ' : '') + Math.abs(wind).toFixed(1);
+    }
     var f = Math.max(0, Math.round(fuel));
     $('fuel-label').textContent = (f < 200 ? '⚠ Fuel ' : 'Fuel ') + f;
     $('fuel-label').classList.toggle('low', f < 200);
@@ -572,7 +665,8 @@
     overlayEl.classList.add('hidden');
     overlayKind = '';
     hudEl.classList.add('hidden');
-    cornerEl.classList.add('hidden');
+    scoreEl.classList.add('hidden');
+    pauseBtn.classList.add('hidden');
     fuelWrap.classList.add('hidden');
     touchEl.classList.add('hidden');
     keysHint.classList.add('hidden');
@@ -616,15 +710,81 @@
   soundBtn.addEventListener('click', toggleMute);
   syncSound();
 
-  [['btn-left', 'l'], ['btn-right', 'r'], ['btn-thrust', 't']].forEach(function (pair) {
-    var el = $(pair[0]), k = pair[1];
-    function on(e) { e.preventDefault(); touch[k] = true; el.classList.add('held'); }
-    function off(e) { e.preventDefault(); touch[k] = false; el.classList.remove('held'); }
-    el.addEventListener('pointerdown', on);
-    el.addEventListener('pointerup', off);
-    el.addEventListener('pointercancel', off);
-    el.addEventListener('pointerleave', off);
-    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  // joystick TILT flottante: compare dove appoggia il dito nella
+  // metà sinistra in basso, trascinare inclina in proporzione.
+  var tiltZone = $('tilt-zone'), tiltStick = $('tilt-stick'), tiltKnob = $('tilt-knob');
+  var tiltPointer = null, tiltHome = null;
+  function tiltReset() {
+    tiltPointer = null; touch.tilt = 0;
+    tiltStick.classList.remove('active');
+    tiltStick.style.left = ''; tiltStick.style.top = ''; tiltStick.style.bottom = '';
+    tiltKnob.style.transform = 'translate(-50%,-50%)';
+  }
+  tiltZone.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    if (tiltPointer !== null) return;
+    tiltPointer = e.pointerId;
+    tiltHome = { x: e.clientX, y: e.clientY };
+    tiltStick.style.left = e.clientX + 'px';
+    tiltStick.style.top = e.clientY + 'px';
+    tiltStick.style.bottom = 'auto';
+    tiltStick.classList.add('active');
+    try { tiltZone.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
+  });
+  tiltZone.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== tiltPointer || !tiltHome) return;
+    var dx = Math.max(-42, Math.min(42, e.clientX - tiltHome.x));
+    touch.tilt = Math.abs(dx) < 5 ? 0 : dx / 42;
+    tiltKnob.style.transform = 'translate(calc(-50% + ' + dx + 'px),-50%)';
+  });
+  ['pointerup', 'pointercancel'].forEach(function (ev) {
+    tiltZone.addEventListener(ev, function (e) { if (e.pointerId === tiltPointer) tiltReset(); });
+  });
+  tiltZone.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  var thrustBtn = $('btn-thrust'), thrustPointer = null;
+  thrustBtn.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    thrustPointer = e.pointerId; touch.t = true;
+    thrustBtn.classList.add('on');
+    try { thrustBtn.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
+  });
+  ['pointerup', 'pointercancel'].forEach(function (ev) {
+    thrustBtn.addEventListener(ev, function (e) {
+      if (e.pointerId !== thrustPointer) return;
+      thrustPointer = null; touch.t = false;
+      thrustBtn.classList.remove('on');
+    });
+  });
+  thrustBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  // ── fullscreen: pulsante rosso dentro il gioco, anche in menu ──
+  // Safari iPhone non ha il fullscreen degli elementi: pulsante nascosto.
+  // Se la richiesta viene rifiutata (iframe senza allowfullscreen) si nasconde.
+  function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function fsSupported() {
+    var el = document.documentElement;
+    return !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+              (el.requestFullscreen || el.webkitRequestFullscreen));
+  }
+  function syncFs() { btnFs.setAttribute('aria-label', fsElement() ? 'Exit fullscreen' : 'Enter fullscreen'); }
+  if (!fsSupported()) btnFs.classList.add('hidden');
+  document.addEventListener('fullscreenchange', syncFs);
+  document.addEventListener('webkitfullscreenchange', syncFs);
+  btnFs.addEventListener('click', function () {
+    btnFs.blur();
+    try {
+      var pr;
+      if (fsElement()) pr = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen();
+      else {
+        var el = document.documentElement;
+        pr = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen();
+      }
+      if (pr && pr.catch) pr.catch(function () { btnFs.classList.add('hidden'); });
+    } catch (err) { btnFs.classList.add('hidden'); }
+  });
+  [btnFs, pauseBtn, soundBtn].forEach(function (b) {
+    b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
   });
 
   document.addEventListener('keydown', function (e) {
@@ -636,6 +796,7 @@
       return;
     }
     if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (e.code === 'Escape' && fsElement()) return; // Esc esce dal fullscreen, niente pausa
       if (state === 'paused' && overlayKind === 'pause') { e.preventDefault(); $('ov-primary').click(); }
       else if (state === 'playing' || state === 'landed' || state === 'crashed') { e.preventDefault(); pause(); }
       return;
@@ -646,8 +807,8 @@
   });
   document.addEventListener('keyup', function (e) { keys[e.code] = false; });
   window.addEventListener('blur', function () {
-    keys = {}; touch.l = touch.r = touch.t = false;
-    document.querySelectorAll('.touch-btn.held').forEach(function (el) { el.classList.remove('held'); });
+    keys = {}; touch.t = false; tiltReset();
+    thrustBtn.classList.remove('on');
     if (state === 'playing') pause();
   });
   document.addEventListener('visibilitychange', function () {
